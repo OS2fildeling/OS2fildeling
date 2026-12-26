@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="da" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: header}"></head>
+<body class="top-navigation">
+    <div id="wrapper">
+        <div id="page-wrapper" class="gray-bg">
+            <div th:replace="~{fragments/topbar :: topbar(page = '')}"></div>
+
+            <main class="wrapper wrapper-content" id="main-content">
+                <div class="row">
+                    <div class="col-md-12 col-xl-6 offset-xl-3">
+                        <div class="ibox">
+                            <div class="ibox-title">
+                                <h5>1-gangs link</h5>
+                            </div>
+                            <div class="ibox-content">
+                                <div class="alert alert-warning">
+                                    <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+                                    <strong>Bemærk:</strong> Dette link kan kun bruges én gang. Når du åbner mappen, kan du arbejde i den under dette besøg,
+                                    men linket kan ikke bruges igen bagefter.
+                                </div>
+
+                                <table class="table">
+                                    <caption class="sr-only">Detaljer om linket</caption>
+                                    <tr>
+                                        <th scope="row">Mappe</th>
+                                        <td><i class="fa fa-folder" aria-hidden="true"></i> <span th:text="${folder.name}"></span></td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Adgang</th>
+                                        <td>
+                                            <span th:if="${link.canRead}">Du kan downloade filer fra mappen.</span>
+                                            <span th:if="${link.canUpload}">Du kan uploade filer til mappen.</span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Link udløber</th>
+                                        <td th:text="${#temporals.format(link.expiresAt, 'dd-MM-yyyy HH:mm')}"></td>
+                                    </tr>
+                                </table>
+
+                                <form th:action="@{/link/{token}(token=${link.token})}" method="post">
+                                    <button type="submit" class="btn btn-primary btn-lg btn-block">
+                                        <i class="fa fa-folder-open" aria-hidden="true"></i> Åbn mappe
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div th:replace="~{fragments/footer :: scripts}"></div>
+    <div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

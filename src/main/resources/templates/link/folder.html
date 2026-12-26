@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="da" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: header}"></head>
+<body class="top-navigation">
+    <div id="wrapper">
+        <div id="page-wrapper" class="gray-bg">
+            <div th:replace="~{fragments/topbar :: topbar(page = '')}"></div>
+
+            <main class="wrapper wrapper-content" id="main-content">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="ibox">
+                            <div class="ibox-title">
+                                <h5><i class="fa fa-folder-open" aria-hidden="true"></i> <span th:text="${folder.name}"></span></h5>
+                            </div>
+                            <div class="ibox-content">
+                                <div class="alert alert-info">
+                                    <i class="fa fa-info-circle" aria-hidden="true"></i>
+                                    Du har adgang til mappen via et 1-gangs link. Adgangen gælder kun under dette besøg.
+                                </div>
+
+                                <th:block th:if="${link.canUpload}">
+                                    <div class="dropzone" id="fileDropzone"
+                                         th:data-url="@{/link/{token}/upload(token=${link.token})}"
+                                         th:data-max-filesize="${maxFileSize / (1024 * 1024)}">
+                                        <div class="dz-message">
+                                            <span>Træk filer hertil eller klik for at uploade</span>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted">
+                                        Maks. filstørrelse: <span th:text="${#numbers.formatDecimal(maxFileSize / (1024.0 * 1024), 0, 0)}">500</span> MB
+                                    </small>
+                                </th:block>
+
+                                <th:block th:if="${link.canRead}">
+                                    <hr th:if="${link.canUpload}"/>
+
+                                    <table class="table table-striped" id="fileTable" th:unless="${#lists.isEmpty(files)}">
+                                        <caption class="sr-only">Filer i mappen</caption>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Filnavn</th>
+                                                <th scope="col">Størrelse</th>
+                                                <th scope="col">Sidst opdateret</th>
+                                                <th scope="col">Handlinger</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr th:each="file : ${files}" class="clickable-row" th:data-href="@{/link/{token}/download/{id}(token=${link.token}, id=${file.id})}">
+                                                <td>
+                                                    <i class="fa fa-file-o" aria-hidden="true"></i>
+                                                    <span th:text="${file.originalName}"></span>
+                                                </td>
+                                                <td th:text="${@fileSizeUtil.format(file.fileSize)}"></td>
+                                                <td th:text="${#temporals.format(file.uploadedAt, 'dd-MM-yyyy HH:mm')}"></td>
+                                                <td>
+                                                    <a th:href="@{/link/{token}/download/{id}(token=${link.token}, id=${file.id})}" class="icon-btn"
+                                                       th:aria-label="'Download ' + ${file.originalName}" th:title="'Download ' + ${file.originalName}"><i class="fa fa-download" aria-hidden="true"></i></a>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+
+                                    <div th:if="${#lists.isEmpty(files)}" class="text-center text-muted">
+                                        <p>Der er ingen filer i denne mappe.</p>
+                                    </div>
+                                </th:block>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div th:replace="~{fragments/footer :: scripts}"></div>
+    <div th:replace="~{fragments/footer :: footer}"></div>
+
+    <script th:if="${link.canUpload}" th:src="@{/js/sse-upload.js}"></script>
+    <script th:if="${link.canUpload}" th:inline="javascript">
+    $(document).ready(function() {
+        var canRead = /*[[${link.canRead}]]*/ false;
+        initSseDropzone('#fileDropzone', {
+            // reload to show the new files in the list - upload-only links have no list, so keep the upload status visible
+            onAllDone: canRead ? function() { location.reload(); } : null
+        });
+    });
+    </script>
+</body>
+</html>

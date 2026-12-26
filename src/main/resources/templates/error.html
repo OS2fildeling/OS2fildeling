@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="da">
+<head th:replace="~{fragments/header :: header}"></head>
+<body class="top-navigation">
+    <div id="wrapper">
+        <div id="page-wrapper" class="gray-bg">
+            <div th:replace="~{fragments/topbar :: topbar}"></div>
+
+            <main class="wrapper wrapper-content" id="main-content">
+                <div class="row">
+                    <div class="col-md-12 col-lg-8 offset-lg-2">
+                        <div class="middle-box text-center animated fadeInDown" style="margin-top: 40px;">
+                            <h1 style="font-size: 40px;">Noget gik galt <em class="fa fa-frown-o" aria-hidden="true"></em></h1>
+
+                            <div th:if="${exception}" th:text="${exception}" style="margin-bottom: 16px;"></div>
+                            <div th:unless="${exception}">
+                                Der opstod en teknisk fejl. Forsøg igen, og hvis fejlen fortsat opstår, så kontakt din it-afdeling.
+                            </div>
+
+                            <div style="margin-top: 16px; color: #888; font-size: 0.9em;" th:text="${timestamp}"></div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+        </div>
+    </div>
+
+    <div th:replace="~{fragments/footer :: scripts}"></div>
+    <div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="da" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: header(texteditor = true)}"></head>
+<body class="top-navigation">
+    <div id="wrapper">
+        <div id="page-wrapper" class="gray-bg">
+            <div th:replace="~{fragments/topbar :: topbar(page = 'admin.email-templates')}"></div>
+
+            <main class="wrapper wrapper-content" id="main-content">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="ibox">
+                            <div class="ibox-title">
+                                <h5>Rediger Skabelon: <span th:text="${template.templateType.displayName}"></span></h5>
+                            </div>
+                            <div class="ibox-content">
+                                <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+                                <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+                                <form th:action="@{/admin/email-templates/{id}/edit(id=${template.id})}" method="post">
+                                    <div class="form-group">
+                                        <label for="templateTitle">Titel / Emne</label>
+                                        <input type="text" name="title" id="templateTitle" class="form-control" th:value="${template.title}" required/>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="messageEditor">Besked</label>
+                                        <textarea name="message" class="form-control summernote" id="messageEditor" th:utext="${template.message}"></textarea>
+                                    </div>
+                                    <hr/>
+                                    <div class="form-group">
+                                        <div class="custom-control custom-checkbox">
+                                            <input type="checkbox" name="enabled" class="custom-control-input" id="enabledCheck"
+                                                   th:checked="${template.enabled}"/>
+                                            <label class="custom-control-label" for="enabledCheck">
+                                                <strong>Aktiveret</strong>
+                                            </label>
+                                        </div>
+                                        <small class="text-muted">Skabelonen bruges kun hvis den er aktiveret</small>
+                                    </div>
+                                    <hr/>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fa fa-save" aria-hidden="true"></i> Gem
+                                    </button>
+                                    <a th:href="@{/admin/email-templates}" class="btn btn-default">Tilbage</a>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="ibox">
+                            <div class="ibox-title">
+                                <h5>Hjælp</h5>
+                            </div>
+                            <div class="ibox-content">
+                                <h4>Tilgængelige variabler</h4>
+                                <table class="table table-sm">
+                                    <caption class="sr-only">Tilgængelige skabelonvariabler</caption>
+                                    <tbody>
+                                        <tr>
+                                            <td><code>{FOLDER_NAME}</code></td>
+                                            <td>Mappens navn</td>
+                                        </tr>
+                                        <tr>
+                                            <td><code>{COMPANY_NAME}</code></td>
+                                            <td>Virksomhedens navn (kun for virksomheds-skabeloner)</td>
+                                        </tr>
+                                        <tr>
+                                            <td><code>{AFSENDER}</code></td>
+                                            <td>Navnet på den bruger, der udførte handlingen (tom hvis ingen bruger udførte den)</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                <hr/>
+                                <p class="text-muted small">
+                                    <strong>Virksomheds-skabeloner</strong> sendes som email.<br/>
+                                    <strong>Borger-skabeloner</strong> sendes som Digital Post (e-boks).<br/>
+                                    <strong>Medarbejder-skabeloner</strong> sendes som email til medarbejderens adresse fra FK Organisation.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div th:replace="~{fragments/footer :: scripts(texteditor = true)}"></div>
+    <div th:replace="~{fragments/footer :: footer}"></div>
+
+    <script>
+    $(document).ready(function() {
+        $('.summernote').summernote({
+            height: 300,
+            toolbar: [
+                ['style', ['bold', 'italic', 'underline', 'clear'] ],
+                ['para', ['ul', 'ol', 'paragraph'] ],
+                [ "insert", [ "picture", "link" ] ]
+            ]
+        });
+    });
+    </script>
+</body>
+</html>

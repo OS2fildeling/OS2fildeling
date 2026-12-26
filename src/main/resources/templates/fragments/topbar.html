@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="da">
+<body>
+    <div th:fragment="topbar" class="row border-bottom white-bg">
+        <a href="#main-content" class="sr-only sr-only-focusable">Spring til indhold</a>
+        <nav class="navbar navbar-expand-lg navbar-static-top" aria-label="Hovednavigation">
+            <a th:href="@{/}" class="navbar-brand" style="background: white; color: black; align-self: center;"><strong>OS2fildeling</strong></a>
+
+            <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbar" aria-expanded="false" aria-label="Vis menu" title="Vis menu">
+                <i class="fa fa-reorder" aria-hidden="true"></i>
+            </button>
+
+            <div class="navbar-collapse collapse" id="navbar">
+                <ul class="nav navbar-nav mr-auto">
+                    <li sec:authorize="hasAnyAuthority('USER_TYPE_CITIZEN', 'USER_TYPE_COMPANY')" th:class="${page != null and page == 'folders'} ? 'active' : ''">
+                        <a th:href="@{/folders}" th:attr="aria-current=${page != null and page == 'folders'} ? 'page' : null">Mapper</a>
+                    </li>
+
+                    <li sec:authorize="hasAnyAuthority('ROLE_ADMINISTRATOR', 'ROLE_SUPERUSER', 'ROLE_ACCESS')" th:class="${page != null and page == 'admin.folders'} ? 'active' : ''">
+                        <a th:href="@{/admin/folders}" th:attr="aria-current=${page != null and page == 'admin.folders'} ? 'page' : null">Mapper</a>
+                    </li>
+
+                    <li sec:authorize="hasAnyAuthority('ROLE_ADMINISTRATOR', 'ROLE_SUPERUSER')" th:class="${page != null and page == 'admin.audit'} ? 'active' : ''">
+                        <a th:href="@{/admin/audit}" th:attr="aria-current=${page != null and page == 'admin.audit'} ? 'page' : null">Auditlog</a>
+                    </li>
+
+                    <li sec:authorize="hasRole('ROLE_ADMINISTRATOR')" th:class="${page != null and page == 'admin.email-templates'} ? 'active' : ''">
+                        <a th:href="@{/admin/email-templates}" th:attr="aria-current=${page != null and page == 'admin.email-templates'} ? 'page' : null">Email skabeloner</a>
+                    </li>
+                </ul>
+                
+                <ul class="nav navbar-top-links navbar-right">
+                    <li sec:authorize="isAuthenticated()" class="dropdown">
+                        <a class="dropdown-toggle" data-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">
+                            <em class="fa fa-user" aria-hidden="true"></em>
+                            <span th:text="${@securityUtil.getName()} ?: 'Bruger'"></span>
+                            <span sec:authorize="hasAuthority('USER_TYPE_AUTHORITY')"
+                                  th:if="${@securityUtil.getMunicipalityName() != null}"
+                                  th:text="'(' + ${@securityUtil.getMunicipalityName()} + ')'"
+                                  class="text-muted"></span>
+                            <span class="caret"></span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-right">
+                            <li sec:authorize="hasAuthority('ROLE_ADMINISTRATOR')">
+                                <a class="dropdown-item disabled" href="#">
+                                    <small class="text-muted"><em class="fa fa-id-badge mr-1" aria-hidden="true"></em>Administrator</small>
+                                </a>
+                            </li>
+                            <li sec:authorize="hasAuthority('ROLE_SUPERUSER')">
+                                <a class="dropdown-item disabled" href="#">
+                                    <small class="text-muted"><em class="fa fa-id-badge mr-1" aria-hidden="true"></em>Superbruger</small>
+                                </a>
+                            </li>
+                            <li sec:authorize="hasAuthority('ROLE_ACCESS')">
+                                <a class="dropdown-item disabled" href="#">
+                                    <small class="text-muted"><em class="fa fa-id-badge mr-1" aria-hidden="true"></em>Adgang</small>
+                                </a>
+                            </li>
+                            <li sec:authorize="hasAuthority('USER_TYPE_COMPANY')">
+                                <a class="dropdown-item disabled" href="#">
+                                    <small class="text-muted"><em class="fa fa-id-badge mr-1" aria-hidden="true"></em>Virksomhed</small>
+                                </a>
+                            </li>
+                            <li sec:authorize="hasAuthority('USER_TYPE_CITIZEN')" role="presentation">
+                                <a class="dropdown-item disabled" href="#">
+                                    <small class="text-muted"><em class="fa fa-id-badge mr-1" aria-hidden="true"></em>Borger</small>
+                                </a>
+                            </li>
+                            <li class="dropdown-divider" role="separator" aria-hidden="true"></li>
+                            <li>
+								<a th:href="@{/saml/logout}">
+									<i class="fa fa-sign-out"></i> &nbsp; Log ud
+								</a>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+    </div>
+</body>
+</html>

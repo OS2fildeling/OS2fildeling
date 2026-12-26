@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="da" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: header(datatables = true, dropzone = true)}"></head>
+<body class="top-navigation">
+    <div id="wrapper">
+        <div id="page-wrapper" class="gray-bg">
+            <div th:replace="~{fragments/topbar :: topbar(page = 'admin.folders')}"></div>
+    
+            <main class="wrapper wrapper-content" id="main-content">
+                <div class="row">
+                    <div class="col-md-12">
+                        <a th:href="@{/admin/folders}" class="btn btn-default mb-2"><em class="fa fa-arrow-left mr-1" aria-hidden="true"></em>Tilbage</a>
+
+                        <!-- Tabs -->
+                        <ul class="nav nav-tabs" role="tablist">
+                            <li class="nav-item">
+                                <a class="nav-link active" href="#tab-files" role="tab" data-toggle="tab">
+                                    <em class="fa fa-folder-open mr-1" aria-hidden="true"></em>Filer
+                                </a>
+                            </li>
+
+                            <li class="nav-item">
+                                <a class="nav-link" href="#tab-edit" role="tab" data-toggle="tab">
+                                    <em class="fa fa-pencil mr-1" aria-hidden="true"></em>Rediger mappe
+                                </a>
+                            </li>
+
+                            <li class="nav-item" th:if="${canManage}">
+                                <a class="nav-link" href="#tab-cvr" role="tab" data-toggle="tab">
+                                    <em class="fa fa-briefcase mr-1" aria-hidden="true"></em>Virksomhedsadgang
+                                </a>
+                            </li>
+
+                            <li class="nav-item" th:if="${canManage}">
+                                <a class="nav-link" href="#tab-cpr" role="tab" data-toggle="tab">
+                                    <em class="fa fa-users mr-1" aria-hidden="true"></em>Borgeradgang
+                                </a>
+                            </li>
+
+                            <li class="nav-item" th:if="${canManage} and ${organisationEnabled}">
+                                <a class="nav-link" href="#tab-employee" role="tab" data-toggle="tab">
+                                    <em class="fa fa-user mr-1" aria-hidden="true"></em>Medarbejderadgang
+                                </a>
+                            </li>
+
+                            <li class="nav-item" th:if="${canManage}">
+                                <a class="nav-link" href="#tab-links" role="tab" data-toggle="tab">
+                                    <em class="fa fa-link mr-1" aria-hidden="true"></em>1-gangs links
+                                </a>
+                            </li>
+                        </ul>
+    
+                        <div class="tab-content">
+    
+                            <!-- ===================== FILER ===================== -->
+                            <div class="tab-pane active" id="tab-files">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="ibox">
+                                            <div class="ibox-content">
+    
+                                                <!-- Storage info -->
+                                                <div class="storage-info mb-3">
+                                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                                        <span class="text-muted">
+                                                            <i class="fa fa-database" aria-hidden="true"></i> Lagerforbrug
+                                                        </span>
+                                                        <span>
+                                                            <strong th:text="${#numbers.formatDecimal(folderSize / (1024.0 * 1024 * 1024), 1, 2)}">0</strong> GB
+                                                            af <strong th:text="${#numbers.formatDecimal(maxFolderSize / (1024.0 * 1024 * 1024), 0, 0)}">50</strong> GB brugt
+                                                        </span>
+                                                    </div>
+                                                    <div class="progress" style="height: 8px;">
+                                                        <div class="progress-bar" role="progressbar"
+                                                             th:style="'width: ' + ${(folderSize * 100.0) / maxFolderSize} + '%'"
+                                                             th:classappend="${(folderSize * 100.0) / maxFolderSize > 90} ? 'bg-danger' : (${(folderSize * 100.0) / maxFolderSize > 70} ? 'bg-warning' : 'bg-success')">
+                                                        </div>
+                                                    </div>
+                                                    <small class="text-muted">
+                                                        Maks. filstørrelse:
+                                                        <span th:text="${#numbers.formatDecimal(maxFileSize / (1024.0 * 1024), 0, 0)}">500</span> MB
+                                                    </small>
+                                                </div>
+    
+                                                <!-- Upload dropzone -->
+                                                <div th:unless="${canWrite}" class="alert alert-info">
+                                                    <i class="fa fa-info-circle" aria-hidden="true"></i> Du har kun læseadgang til denne mappe og kan ikke uploade eller slette filer.
+                                                </div>
+                                                <div th:if="${canWrite}" class="dropzone" id="fileDropzone"
+                                                     th:data-url="@{/rest/admin/folders/{id}/files/upload(id=${folder.id})}"
+                                                     th:data-max-filesize="${maxFileSize / (1024 * 1024)}">
+                                                    <div class="dz-message">
+                                                        <span>Træk filer hertil eller klik for at uploade</span>
+                                                    </div>
+                                                </div>
+    
+                                                <hr/>
+    
+                                                <!-- File list -->
+                                                <table class="table table-striped" id="fileTable">
+                                                    <caption class="sr-only">Filer i mappen</caption>
+                                                    <thead>
+                                                    <tr>
+                                                        <th scope="col">Filnavn</th>
+                                                        <th scope="col">Størrelse</th>
+                                                        <th scope="col">Sidst opdateret</th>
+                                                        <th scope="col">Handlinger</th>
+                                                    </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                    <tr th:each="file : ${files}" class="clickable-row" th:data-href="@{/admin/folders/download/{id}(id=${file.id})}">
+                                                        <td>
+                                                            <i class="fa fa-file-o" aria-hidden="true"></i>
+                                                            <span th:text="${file.originalName}"></span>
+                                                        </td>
+                                                        <td th:text="${@fileSizeUtil.format(file.fileSize)}"></td>
+                                                        <td th:text="${#temporals.format(file.uploadedAt, 'dd-MM-yyyy HH:mm')}"></td>
+                                                        <td>
+                                                            <a th:href="@{/admin/folders/download/{id}(id=${file.id})}" class="icon-btn" th:aria-label="'Download ' + ${file.originalName}" th:title="'Download ' + ${file.originalName}"><i class="fa fa-download" aria-hidden="true"></i></a>
+                                                            <a th:if="${canWrite}" href="#" class="icon-btn btn-delete-file" th:data-id="${file.id}" th:data-name="${file.originalName}" th:aria-label="'Slet ' + ${file.originalName}" th:title="'Slet ' + ${file.originalName}"><i class="fa fa-trash" aria-hidden="true"></i></a>
+                                                        </td>
+                                                    </tr>
+                                                    </tbody>
+                                                </table>
+    
+                                                <div th:if="${#lists.isEmpty(files)}" class="text-center text-muted" id="noFilesMessage">
+                                                    <p>Der er ingen filer i denne mappe.</p>
+                                                </div>
+    
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+    
+                            <!-- ===================== REDIGER MAPPE ===================== -->
+                            <div class="tab-pane" id="tab-edit">
+                                <div class="row">
+                                    <div class="col-md-12">
+    
+                                        <!-- Edit folder properties (manage) -->
+                                        <div class="ibox" th:if="${canManage}">
+                                            <div class="ibox-content">
+                                                <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+                                                <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+    
+                                                <form th:action="@{/admin/folders/edit/{id}(id=${folder.id})} + '#tab-edit'" method="post">
+                                                    <div class="form-group">
+                                                        <label for="folderName">Navn</label>
+                                                        <input type="text" name="name" id="folderName" class="form-control"
+                                                               th:value="${folder.name}" required/>
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <label for="folderDescription">Beskrivelse</label>
+                                                        <textarea name="description" id="folderDescription" class="form-control"
+                                                                  rows="3" th:text="${folder.description}"></textarea>
+                                                    </div>
+                                                    <div class="form-group">
+                                                        <div class="custom-control custom-checkbox">
+                                                            <input type="checkbox" class="custom-control-input" name="autoDelete" value="true" id="folderAutoDelete"
+                                                                   th:checked="${folder.autoDelete}"/>
+                                                            <label class="custom-control-label" for="folderAutoDelete">Slet mappen automatisk, når den sidste fil udløber</label>
+                                                        </div>
+                                                    </div>
+                                                    <button type="submit" class="btn btn-primary">
+                                                        <i class="fa fa-save" aria-hidden="true"></i> Gem
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+    
+                                        <!-- Read-only folder info (shared users) -->
+                                        <div class="ibox" th:if="${!canManage}">
+                                            <div class="ibox-title">
+                                                <h5 th:text="${folder.name}">Mappe</h5>
+                                            </div>
+                                            <div class="ibox-content">
+                                                <p th:if="${folder.description}" th:text="${folder.description}"></p>
+                                                <a th:href="@{/admin/folders}" class="btn btn-default">Tilbage</a>
+                                            </div>
+                                        </div>
+    
+                                    </div>
+                                </div>
+                            </div>
+    
+                            <!-- ===================== CVR ADGANG ===================== -->
+                            <div class="tab-pane" id="tab-cvr" th:if="${canManage}">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="ibox">
+                                            <div class="ibox-content">
+                                                <form class="form-horizontal">
+                                                    <div class="form-group row">
+                                                        <label for="cvrCompanySearch" class="col-sm-2 col-form-label">Søg virksomhed</label>
+                                                        <div class="col-sm-10">
+                                                            <div style="position: relative;">
+                                                                <input type="text" id="cvrCompanySearch" class="form-control"
+                                                                       placeholder="Søg efter virksomhedsnavn..." autocomplete="off"/>
+                                                                <div id="cvrCompanyDropdown" class="list-group search-dropdown"></div>
+                                                            </div>
+                                                            <small class="text-muted">Eller indtast CVR-nummer direkte nedenfor</small>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <label for="newCvr" class="col-sm-2 col-form-label">CVR nummer</label>
+                                                        <div class="col-sm-10">
+                                                            <div class="input-group">
+                                                                <input type="text" id="newCvr" class="form-control"
+                                                                       placeholder="8 cifre" pattern="\d{8}" maxlength="8" aria-describedby="lookupCvrBtn cvrLookupStatus"/>
+                                                                <div class="input-group-append">
+                                                                    <button type="button" id="lookupCvrBtn" class="btn btn-outline-secondary" aria-label="Slå navn op i CVR-registeret" aria-controls="newCvrName">
+                                                                        <i class="fa fa-search" aria-hidden="true"></i> <span class="btn-text">Slå op i CVR-registeret</span>
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                            <span id="cvrLookupStatus" class="sr-only" aria-live="polite"></span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <label for="newCvrName" class="col-sm-2 col-form-label">Navn</label>
+                                                        <div class="col-sm-10">
+                                                            <input type="text" id="newCvrName" class="form-control" placeholder="Udfyldes ved opslag i CVR-registeret" readonly aria-describedby="cvrNameHelp"/>
+                                                            <small id="cvrNameHelp" class="text-muted">Udfyldes automatisk ved søgning eller opslag i CVR-registeret - kan ikke rettes manuelt</small>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <label for="newCvrEmail" class="col-sm-2 col-form-label">Email</label>
+                                                        <div class="col-sm-10">
+                                                            <input type="email" id="newCvrEmail" class="form-control"
+                                                                   placeholder="kontakt@virksomhed.dk"/>
+                                                            <small class="text-muted">Email til notifikationer (valgfrit)</small>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <label for="newPNummer" class="col-sm-2 col-form-label">P-nummer</label>
+                                                        <div class="col-sm-10">
+                                                            <input type="text" id="newPNummer" class="form-control"
+                                                                   placeholder="10 cifre (valgfrit)" pattern="\d{10}" maxlength="10"/>
+                                                            <small class="text-muted">Begræns adgang til specifik produktionsenhed (valgfrit)</small>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <label for="newAccessLevel" class="col-sm-2 col-form-label">Adgangsniveau</label>
+                                                        <div class="col-sm-10">
+                                                            <select id="newAccessLevel" class="form-control">
+                                                                <option th:each="level : ${accessLevels}"
+                                                                        th:value="${level.name()}"
+                                                                        th:text="${level.displayName}"
+                                                                        th:selected="${level.name() == 'WRITE'}"></option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <div class="col-sm-10 offset-sm-2">
+                                                            <button type="button" id="addCvrBtn" class="btn btn-success" disabled>
+                                                                <i class="fa fa-plus" aria-hidden="true"></i> Giv adgang
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </form>
+    
+                                                <hr/>
+    
+                                                <table class="table table-striped" id="cvrTable" style="width: 100%">
+                                                    <caption class="sr-only">CVR-adgang</caption>
+                                                    <thead>
+                                                    <tr>
+                                                        <th scope="col">CVR</th>
+                                                        <th scope="col">Navn</th>
+                                                        <th scope="col">P-nummer</th>
+                                                        <th scope="col">Email</th>
+                                                        <th scope="col">Adgangsniveau</th>
+                                                        <th scope="col">Handling</th>
+                                                    </tr>
+                                                    </thead>
+                                                    <tbody></tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+    
+                            <!-- ===================== CPR ADGANG ===================== -->
+                            <div class="tab-pane" id="tab-cpr" th:if="${canManage}">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="ibox">
+                                            <div class="ibox-content">
+                                                <form class="form-horizontal">
+                                                    <div class="form-group row">
+                                                        <label for="newCpr" class="col-sm-2 col-form-label">CPR nummer</label>
+                                                        <div class="col-sm-10">
+                                                            <div class="input-group">
+                                                                <input type="text" id="newCpr" class="form-control" placeholder="10 cifre" pattern="\d{10}" maxlength="10" aria-describedby="lookupCprBtn cprLookupStatus"/>
+                                                                <div class="input-group-append">
+                                                                    <button type="button" id="lookupCprBtn" class="btn btn-outline-secondary" aria-label="Hent navn fra CPR registeret" aria-controls="newCprName">
+                                                                        <i class="fa fa-search" aria-hidden="true"></i> <span class="btn-text">Hent fra CPR</span>
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                            <span id="cprLookupStatus" class="sr-only" aria-live="polite"></span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <label for="newCprName" class="col-sm-2 col-form-label">Navn</label>
+                                                        <div class="col-sm-10">
+                                                            <input type="text" id="newCprName" class="form-control" placeholder="Udfyldes ved opslag i CPR registeret" readonly aria-describedby="cprNameHelp"/>
+                                                            <small id="cprNameHelp" class="text-muted">Udfyldes automatisk ved opslag i CPR registeret - kan ikke rettes manuelt</small>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <div class="col-sm-10 offset-sm-2">
+                                                            <button type="button" id="addCprBtn" class="btn btn-success" disabled>
+                                                                <i class="fa fa-plus" aria-hidden="true"></i> Giv adgang
+                                                            </button>
+                                                            <small class="text-muted ml-2">CPR-brugere får kun læseadgang</small>
+                                                        </div>
+                                                    </div>
+                                                </form>
+    
+                                                <hr/>
+    
+                                                <table class="table table-striped" id="cprTable" style="width: 100%">
+                                                    <caption class="sr-only">CPR-adgang</caption>
+                                                    <thead>
+                                                    <tr>
+                                                        <th scope="col">CPR</th>
+                                                        <th scope="col">Navn</th>
+                                                        <th scope="col">Adgang</th>
+                                                        <th scope="col">Handlinger</th>
+                                                    </tr>
+                                                    </thead>
+                                                    <tbody></tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+    
+                            <!-- ===================== 1-GANGS LINKS ===================== -->
+                            <div class="tab-pane" id="tab-links" th:if="${canManage}">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="ibox">
+                                            <div class="ibox-content">
+                                                <div class="d-flex justify-content-between align-items-start mb-3">
+                                                    <p class="text-muted mb-0 mr-3">
+                                                        Et 1-gangs link kan sendes til en person, der ikke har adgang til mappen. Modtageren skal logge ind med MitID,
+                                                        og linket kan kun bruges under ét besøg. Linket udløber efter
+                                                        <span th:text="${linkExpirationDays}">7</span> dage.
+                                                    </p>
+                                                    <button type="button" id="openCreateLinkBtn" class="btn btn-primary text-nowrap">
+                                                        <i class="fa fa-plus" aria-hidden="true"></i> Opret 1-gangs link
+                                                    </button>
+                                                </div>
+
+                                                <table class="table table-striped" id="linkTable" style="width: 100%">
+                                                    <caption class="sr-only">1-gangs links til mappen</caption>
+                                                    <thead>
+                                                    <tr>
+                                                        <th scope="col">Adgang</th>
+                                                        <th scope="col">Oprettet</th>
+                                                        <th scope="col">Oprettet af</th>
+                                                        <th scope="col">Udløber</th>
+                                                        <th scope="col">Status</th>
+                                                        <th scope="col">Handlinger</th>
+                                                    </tr>
+                                                    </thead>
+                                                    <tbody></tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Create link dialog: step 1 choose access, step 2 show the generated link -->
+                                <div class="modal fade" id="createLinkModal" tabindex="-1" role="dialog" aria-labelledby="createLinkModalTitle" aria-hidden="true">
+                                    <div class="modal-dialog" role="document">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h4 class="modal-title" id="createLinkModalTitle">Opret 1-gangs link</h4>
+                                                <button type="button" class="close" data-dismiss="modal" aria-label="Luk">
+                                                    <span aria-hidden="true">&times;</span>
+                                                </button>
+                                            </div>
+
+                                            <!-- Step 1 -->
+                                            <div class="link-step-choose">
+                                                <div class="modal-body">
+                                                    <fieldset>
+                                                        <legend class="h5">Hvad skal modtageren kunne?</legend>
+                                                        <div class="custom-control custom-checkbox mb-3">
+                                                            <input type="checkbox" class="custom-control-input" id="newLinkCanRead" checked aria-describedby="newLinkCanReadHelp"/>
+                                                            <label class="custom-control-label" for="newLinkCanRead"><strong>Læse</strong></label>
+                                                            <small id="newLinkCanReadHelp" class="form-text text-muted mt-0">Se og downloade filerne i mappen.</small>
+                                                        </div>
+                                                        <div class="custom-control custom-checkbox">
+                                                            <input type="checkbox" class="custom-control-input" id="newLinkCanUpload" aria-describedby="newLinkCanUploadHelp"/>
+                                                            <label class="custom-control-label" for="newLinkCanUpload"><strong>Upload</strong></label>
+                                                            <small id="newLinkCanUploadHelp" class="form-text text-muted mt-0">Uploade filer til mappen. Du får en mail for hver fil, der uploades.</small>
+                                                        </div>
+                                                    </fieldset>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-default" data-dismiss="modal">Annuller</button>
+                                                    <button type="button" id="createLinkBtn" class="btn btn-primary">Opret link</button>
+                                                </div>
+                                            </div>
+
+                                            <!-- Step 2 -->
+                                            <div class="link-step-result" style="display: none;">
+                                                <div class="modal-body">
+                                                    <div class="alert alert-success">
+                                                        <i class="fa fa-check" aria-hidden="true"></i> Linket er oprettet. Send det til modtageren.
+                                                    </div>
+                                                    <label for="createdLinkUrl">Link</label>
+                                                    <div class="input-group mb-3">
+                                                        <input type="text" id="createdLinkUrl" class="form-control" readonly/>
+                                                        <div class="input-group-append">
+                                                            <button type="button" id="copyCreatedLinkBtn" class="btn btn-outline-secondary">
+                                                                <i class="fa fa-copy" aria-hidden="true"></i> Kopier
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <dl class="row mb-0">
+                                                        <dt class="col-sm-4">Adgang</dt>
+                                                        <dd class="col-sm-8" id="createdLinkPermissions"></dd>
+                                                        <dt class="col-sm-4">Udløber</dt>
+                                                        <dd class="col-sm-8" id="createdLinkExpires"></dd>
+                                                    </dl>
+                                                    <small class="text-muted">Linket kan kun bruges under ét besøg.</small>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-primary" data-dismiss="modal">Luk</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ===================== MEDARBEJDER ADGANG ===================== -->
+                            <div class="tab-pane" id="tab-employee" th:if="${canManage} and ${organisationEnabled}">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="ibox">
+                                            <div class="ibox-content">
+                                                <form class="form-horizontal">
+                                                    <div class="form-group row">
+                                                        <label for="employeeMunicipality" class="col-sm-2 col-form-label">Kommune</label>
+                                                        <div class="col-sm-10">
+                                                            <select id="employeeMunicipality" class="form-control" aria-describedby="employeeMunicipalityHelp">
+                                                                <option th:each="m : ${municipalities}"
+                                                                        th:value="${m.cvr}"
+                                                                        th:text="${m.cvr == ownMunicipalityCvr} ? ${m.name + ' (egen kommune)'} : ${m.name}"
+                                                                        th:selected="${m.cvr == ownMunicipalityCvr}"></option>
+                                                            </select>
+                                                            <small id="employeeMunicipalityHelp" class="text-muted">Vælg en anden kommune for at dele med medarbejdere dér</small>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <label for="employeeSearch" class="col-sm-2 col-form-label">Medarbejder</label>
+                                                        <div class="col-sm-10">
+                                                            <div style="position: relative;">
+                                                                <input type="text" id="employeeSearch" class="form-control"
+                                                                       placeholder="Søg efter medarbejder..." autocomplete="off"/>
+                                                                <div id="employeeDropdown" class="list-group search-dropdown"></div>
+                                                            </div>
+                                                            <input type="hidden" id="selectedUserId"/>
+                                                            <input type="hidden" id="selectedUserName"/>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <label for="newUserAccessLevel" class="col-sm-2 col-form-label">Adgangsniveau</label>
+                                                        <div class="col-sm-10">
+                                                            <select id="newUserAccessLevel" class="form-control">
+                                                                <option th:each="level : ${accessLevels}"
+                                                                        th:value="${level.name()}"
+                                                                        th:text="${level.displayName}"
+                                                                        th:selected="${level.name() == 'WRITE'}"></option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                    <div class="form-group row">
+                                                        <div class="col-sm-10 offset-sm-2">
+                                                            <button type="button" id="addUserBtn" class="btn btn-success" disabled>
+                                                                <i class="fa fa-plus" aria-hidden="true"></i> Tilføj medarbejder
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </form>
+    
+                                                <hr/>
+    
+                                                <table class="table table-striped" id="userTable" style="width: 100%">
+                                                    <caption class="sr-only">Medarbejderadgang</caption>
+                                                    <thead>
+                                                    <tr>
+                                                        <th scope="col">Navn</th>
+                                                        <th scope="col">Kommune</th>
+                                                        <th scope="col">Adgangsniveau</th>
+                                                        <th scope="col">Handling</th>
+                                                    </tr>
+                                                    </thead>
+                                                    <tbody></tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+    
+                        </div><!-- /.tab-content -->
+    
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div th:replace="~{fragments/footer :: scripts(datatables = true, dropzone = true)}"></div>
+    <div th:replace="~{fragments/footer :: footer}"></div>
+
+    <script th:inline="javascript">
+    /*<![CDATA[*/
+
+    /*[+
+        var folderId = [[${folder.id}]];
+        var accessLevels = [[${accessLevelsJson}]];
+        var canManage = [[${canManage}]];
+        var organisationEnabled = [[${organisationEnabled}]];
+    +]*/
+
+    var token = $("meta[name='_csrf']").attr("content");
+    var cvrTable, cprTable, userTable;
+
+    $(document).ready(function() {
+
+        // Activate tab from URL hash
+        var hash = window.location.hash;
+        if (hash) {
+            var tabLink = $('a.nav-link[href="' + hash + '"]');
+            if (tabLink.length) {
+                tabLink.tab('show');
+            }
+        }
+
+        // Update URL hash on tab change
+        $('a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
+            history.replaceState(null, null, e.target.getAttribute('href'));
+        });
+
+        if (canManage) {
+        // Initialize CVR DataTable
+        cvrTable = $('#cvrTable').DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: {
+                url: '/rest/admin/folders/' + folderId + '/cvr-access',
+                type: 'GET'
+            },
+            columns: [
+                { data: 'cvr' },
+                { data: 'name' },
+                {
+                    data: 'pNummer',
+                    render: function(data) {
+                        return data ? data : '<span class="text-muted">-</span>';
+                    }
+                },
+                { data: 'email' },
+                {
+                    data: 'accessLevel',
+                    render: function(data, type, row) {
+                        var select = '<select class="form-control form-control-sm access-level-select" data-cvr="' + row.cvr + '" data-pnummer="' + (row.pNummer || '') + '">';
+                        for (var i = 0; i < accessLevels.length; i++) {
+                            var level = accessLevels[i];
+                            var selected = (level.name === data) ? ' selected' : '';
+                            select += '<option value="' + level.name + '"' + selected + '>' + level.displayName + '</option>';
+                        }
+                        select += '</select>';
+                        return select;
+                    }
+                },
+                {
+                    data: null,
+                    orderable: false,
+                    render: function(data, type, row) {
+                        return '<a href="#" class="icon-btn btn-remove-cvr" data-cvr="' + row.cvr + '" data-pnummer="' + (row.pNummer || '') + '" aria-label="Fjern adgang for CVR ' + row.cvr + '" title="Fjern adgang for CVR ' + row.cvr + '"><i class="fa fa-trash" aria-hidden="true"></i></a>';
+                    }
+                }
+            ],
+            language: {
+                url: '/js/datatables-da.json'
+            },
+            pageLength: 10,
+            lengthMenu: [
+                [10, 25, 50, 100], [10, 25, 50, 100]
+                ],
+            order: [
+                [0, 'asc']
+            ]
+        });
+
+        // Initialize CPR DataTable
+        cprTable = $('#cprTable').DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: {
+                url: '/rest/admin/folders/' + folderId + '/cpr-access',
+                type: 'GET'
+            },
+            columns: [
+                { data: 'cpr' },
+                { data: 'name' },
+                {
+                    data: null,
+                    orderable: false,
+                    render: function() {
+                        return '<span class="badge badge-secondary">Læse</span>';
+                    }
+                },
+                {
+                    data: null,
+                    orderable: false,
+                    render: function(data, type, row) {
+                        return '<a href="#" class="icon-btn btn-remove-cpr" data-cpr="' + row.cpr + '" aria-label="Fjern adgang for CPR ' + row.cpr + '" title="Fjern adgang for CPR ' + row.cpr + '"><i class="fa fa-trash" aria-hidden="true"></i></a>';
+                    }
+                }
+            ],
+            language: {
+                url: '/js/datatables-da.json'
+            },
+            pageLength: 10,
+            lengthMenu: [
+                [10, 25, 50, 100], [10, 25, 50, 100]
+                ],
+            order: [
+                [0, 'asc']
+            ]
+        });
+
+        // Clear the name field after adding Company access
+        function resetCvrName() {
+            $('#newCvrName').val('');
+            $('#addCvrBtn').prop('disabled', true);
+        }
+
+        // A looked-up/searched name is only valid for the CVR it came from - if the user
+        // edits the CVR field afterwards, the name must be re-confirmed.
+        $('#newCvr').on('input', resetCvrName);
+
+        // Lookup CVR handler
+        $('#lookupCvrBtn').click(function() {
+            var cvr = $('#newCvr').val().trim();
+            var statusEl = $('#cvrLookupStatus');
+            if (!/^\d{8}$/.test(cvr)) {
+                toastr.error('CVR skal være 8 cifre');
+                statusEl.text('Fejl: CVR skal være 8 cifre');
+                return;
+            }
+
+            resetCvrName();
+
+            var btn = $(this);
+            btn.prop('disabled', true).attr('aria-busy', 'true');
+            btn.find('i').removeClass('fa-search').addClass('fa-spinner fa-spin');
+            btn.find('.btn-text').text('Henter...');
+            statusEl.text('Slår CVR op i registeret...');
+
+            $.ajax({
+                url: '/rest/admin/folders/cvr-lookup',
+                type: 'GET',
+                data: { cvr: cvr },
+                success: function(data) {
+                    if (data.found) {
+                        $('#newCvrName').val(data.name);
+                        $('#addCvrBtn').prop('disabled', false);
+                        toastr.success('Navn hentet fra CVR-registeret');
+                        statusEl.text('Navn hentet: ' + data.name);
+                    } else {
+                        toastr.warning(data.error || 'Virksomhed ikke fundet i CVR-registeret');
+                        statusEl.text(data.error || 'Virksomhed ikke fundet i CVR-registeret');
+                    }
+                },
+                error: function() {
+                    toastr.error('Kunne ikke slå CVR op');
+                    statusEl.text('Fejl: Kunne ikke slå CVR op');
+                },
+                complete: function() {
+                    btn.prop('disabled', false).attr('aria-busy', 'false');
+                    btn.find('i').removeClass('fa-spinner fa-spin').addClass('fa-search');
+                    btn.find('.btn-text').text('Slå op i CVR-registeret');
+                }
+            });
+        });
+
+        // Company name search autocomplete
+        var cvrSearchTimeout;
+        $('#cvrCompanySearch').on('input', function() {
+            var searchTerm = $(this).val().trim();
+            clearTimeout(cvrSearchTimeout);
+
+            if (searchTerm.length < 2) {
+                $('#cvrCompanyDropdown').hide().empty();
+                return;
+            }
+
+            cvrSearchTimeout = setTimeout(function() {
+                $.ajax({
+                    url: '/rest/admin/folders/cvr-search',
+                    type: 'GET',
+                    data: { search: searchTerm },
+                    success: function(companies) {
+                        var dropdown = $('#cvrCompanyDropdown');
+                        dropdown.empty();
+
+                        if (companies.length === 0) {
+                            dropdown.append('<div class="list-group-item text-muted">Ingen resultater</div>');
+                        } else {
+                            for (var i = 0; i < companies.length; i++) {
+                                var company = companies[i];
+                                dropdown.append(
+                                    '<a href="#" class="list-group-item list-group-item-action cvr-company-option" ' +
+                                    'data-cvr="' + company.cvr + '" data-name="' + $('<div>').text(company.name).html() + '">' +
+                                    $('<div>').text(company.name + ' (' + company.cvr + ')').html() +
+                                    '</a>'
+                                );
+                            }
+                        }
+                        dropdown.show();
+                    },
+                    error: function() {
+                        $('#cvrCompanyDropdown').hide().empty();
+                    }
+                });
+            }, 300);
+        });
+
+        // Select company from search dropdown
+        $(document).on('click', '.cvr-company-option', function(e) {
+            e.preventDefault();
+            var cvr = $(this).data('cvr');
+            var name = $(this).data('name');
+            $('#cvrCompanySearch').val(name);
+            $('#newCvr').val(cvr);
+            $('#newCvrName').val(name);
+            $('#addCvrBtn').prop('disabled', false);
+            $('#cvrCompanyDropdown').hide().empty();
+        });
+
+        // Hide company search dropdown when clicking outside
+        $(document).on('click', function(e) {
+            if (!$(e.target).closest('#cvrCompanySearch, #cvrCompanyDropdown').length) {
+                $('#cvrCompanyDropdown').hide();
+            }
+        });
+
+        // Add CVR button handler
+        $('#addCvrBtn').click(function() {
+            var cvr = $('#newCvr').val().trim();
+            var name = $('#newCvrName').val().trim();
+            var email = $('#newCvrEmail').val().trim();
+            var pNummer = $('#newPNummer').val().trim();
+            var accessLevel = $('#newAccessLevel').val();
+            if (!/^\d{8}$/.test(cvr)) {
+                toastr.error('CVR skal være 8 cifre');
+                return;
+            }
+            if (!name) {
+                toastr.error('Navn er påkrævet - slå CVR op eller søg efter virksomheden først');
+                return;
+            }
+            if (pNummer && !/^\d{10}$/.test(pNummer)) {
+                toastr.error('P-nummer skal være 10 cifre');
+                return;
+            }
+
+            $.ajax({
+                url: '/rest/admin/folders/' + folderId + '/cvr-access',
+                type: 'POST',
+                data: { cvr: cvr, accessLevel: accessLevel, email: email, pNummer: pNummer || '' },
+                headers: { 'X-CSRF-TOKEN': token },
+                success: function() {
+                    toastr.success('CVR tilføjet');
+                    $('#newCvr').val('');
+                    $('#newCvrEmail').val('');
+                    $('#newPNummer').val('');
+                    $('#cvrCompanySearch').val('');
+                    resetCvrName();
+                    cvrTable.ajax.reload();
+                },
+                error: function(xhr) {
+                    toastr.error('Kunne ikke tilføje CVR: ' + xhr.responseText);
+                }
+            });
+        });
+
+        // Remove CVR handler (delegated)
+        $('#cvrTable').on('click', '.btn-remove-cvr', function(e) {
+            e.preventDefault();
+            var cvr = $(this).data('cvr');
+
+            $.ajax({
+                url: '/rest/admin/folders/' + folderId + '/cvr-access?cvr=' + cvr,
+                type: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': token },
+                success: function() {
+                    toastr.success('CVR fjernet');
+                    cvrTable.ajax.reload();
+                },
+                error: function(xhr) {
+                    toastr.error('Kunne ikke fjerne CVR');
+                }
+            });
+        });
+
+        // Update access level handler (delegated)
+        $('#cvrTable').on('change', '.access-level-select', function() {
+            var cvr = $(this).data('cvr');
+            var accessLevel = $(this).val();
+
+            $.ajax({
+                url: '/rest/admin/folders/' + folderId + '/cvr-access',
+                type: 'PUT',
+                data: { cvr: cvr, accessLevel: accessLevel },
+                headers: { 'X-CSRF-TOKEN': token },
+                success: function() {
+                    toastr.success('Adgangsniveau opdateret');
+                },
+                error: function(xhr) {
+                    toastr.error('Kunne ikke opdatere adgangsniveau');
+                    cvrTable.ajax.reload();
+                }
+            });
+        });
+
+        // The name field is only ever populated via CPR lookup (see readonly attribute on
+        // #newCprName), and "Giv adgang" stays disabled until a name has been looked up -
+        // this prevents adding CPR access for a person with no name attached.
+        function resetCprName() {
+            $('#newCprName').val('');
+            $('#addCprBtn').prop('disabled', true);
+        }
+
+        // Looked-up name applied to a CPR is only valid for that CPR - if the user edits
+        // the CPR field afterwards, the name must be re-confirmed via a fresh lookup.
+        $('#newCpr').on('input', resetCprName);
+
+        // Lookup CPR handler
+        $('#lookupCprBtn').click(function() {
+            var cpr = $('#newCpr').val().trim();
+            var statusEl = $('#cprLookupStatus');
+            if (!/^\d{10}$/.test(cpr)) {
+                toastr.error('CPR skal være 10 cifre');
+                statusEl.text('Fejl: CPR skal være 10 cifre');
+                return;
+            }
+
+            resetCprName();
+
+            var btn = $(this);
+            btn.prop('disabled', true).attr('aria-busy', 'true');
+            btn.find('i').removeClass('fa-search').addClass('fa-spinner fa-spin');
+            btn.find('.btn-text').text('Henter...');
+            statusEl.text('Henter navn fra CPR registeret...');
+
+            $.ajax({
+                url: '/rest/admin/folders/cpr-lookup',
+                type: 'GET',
+                data: { cpr: cpr },
+                success: function(data) {
+                    if (data.found) {
+                        $('#newCprName').val(data.name);
+                        $('#addCprBtn').prop('disabled', false);
+                        toastr.success('Navn hentet fra CPR registeret');
+                        statusEl.text('Navn hentet: ' + data.name);
+                    } else {
+                        toastr.warning(data.error || 'Person ikke fundet i CPR registeret');
+                        statusEl.text(data.error || 'Person ikke fundet i CPR registeret');
+                    }
+                },
+                error: function(xhr) {
+                    toastr.error('Kunne ikke slå CPR op');
+                    statusEl.text('Fejl: Kunne ikke slå CPR op');
+                },
+                complete: function() {
+                    btn.prop('disabled', false).attr('aria-busy', 'false');
+                    btn.find('i').removeClass('fa-spinner fa-spin').addClass('fa-search');
+                    btn.find('.btn-text').text('Hent fra CPR');
+                }
+            });
+        });
+
+        // Add CPR handler
+        $('#addCprBtn').click(function() {
+            var cpr = $('#newCpr').val().trim();
+            var name = $('#newCprName').val().trim();
+            if (!/^\d{10}$/.test(cpr)) {
+                toastr.error('CPR skal være 10 cifre');
+                return;
+            }
+            if (!name) {
+                toastr.error('Navn er påkrævet - slå CPR nummeret op først');
+                return;
+            }
+
+            $.ajax({
+                url: '/rest/admin/folders/' + folderId + '/cpr-access',
+                type: 'POST',
+                data: { cpr: cpr, name: name },
+                headers: { 'X-CSRF-TOKEN': token },
+                success: function() {
+                    toastr.success('CPR tilføjet');
+                    $('#newCpr').val('');
+                    resetCprName();
+                    cprTable.ajax.reload();
+                },
+                error: function(xhr) {
+                    toastr.error('Kunne ikke tilføje CPR: ' + xhr.responseText);
+                }
+            });
+        });
+
+        // Remove CPR handler (delegated)
+        $('#cprTable').on('click', '.btn-remove-cpr', function(e) {
+            e.preventDefault();
+            var cpr = $(this).data('cpr');
+
+            $.ajax({
+                url: '/rest/admin/folders/' + folderId + '/cpr-access?cpr=' + cpr,
+                type: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': token },
+                success: function() {
+                    toastr.success('CPR fjernet');
+                    cprTable.ajax.reload();
+                },
+                error: function(xhr) {
+                    toastr.error('Kunne ikke fjerne CPR');
+                }
+            });
+        });
+
+        // ========== Medarbejder Adgang (User/Colleague Access) ==========
+
+        if (organisationEnabled) {
+            // Initialize User DataTable
+            userTable = $('#userTable').DataTable({
+                processing: true,
+                serverSide: true,
+                ajax: {
+                    url: '/rest/admin/folders/' + folderId + '/user-access',
+                    type: 'GET'
+                },
+                columns: [
+                    { data: 'userName', render: function(data) { return $('<div>').text(data).html(); } },
+                    { data: 'municipalityName', orderable: false, render: function(data) { return $('<div>').text(data).html(); } },
+                    {
+                        data: 'accessLevel',
+                        render: function(data, type, row) {
+                            var select = '<select class="form-control form-control-sm user-access-level-select" data-userid="' + row.userId + '">';
+                            for (var i = 0; i < accessLevels.length; i++) {
+                                var level = accessLevels[i];
+                                var selected = (level.name === data) ? ' selected' : '';
+                                select += '<option value="' + level.name + '"' + selected + '>' + level.displayName + '</option>';
+                            }
+                            select += '</select>';
+                            return select;
+                        }
+                    },
+                    {
+                        data: null,
+                        orderable: false,
+                        render: function(data, type, row) {
+                            return '<a href="#" class="icon-btn btn-remove-user" data-userid="' + row.userId + '" aria-label="Fjern adgang for ' + row.userName + '" title="Fjern adgang for ' + row.userName + '"><i class="fa fa-trash" aria-hidden="true"></i></a>';
+                        }
+                    }
+                ],
+                language: {
+                    url: '/js/datatables-da.json'
+                },
+                pageLength: 10,
+                lengthMenu: [
+                    [10, 25, 50, 100], [10, 25, 50, 100]
+                ],
+                order: [
+                    [0, 'asc']
+                ]
+            });
+
+            function resetEmployeeSelection() {
+                $('#employeeSearch').val('');
+                $('#selectedUserId').val('');
+                $('#selectedUserName').val('');
+                $('#addUserBtn').prop('disabled', true);
+                $('#employeeDropdown').hide().empty();
+            }
+
+            // A selected employee belongs to the municipality it was found in - start over when it changes
+            $('#employeeMunicipality').on('change', resetEmployeeSelection);
+
+            // Employee search autocomplete (debounced)
+            var searchTimeout;
+            $('#employeeSearch').on('input', function() {
+                var searchTerm = $(this).val().trim();
+                clearTimeout(searchTimeout);
+
+                if (searchTerm.length < 2) {
+                    $('#employeeDropdown').hide().empty();
+                    $('#selectedUserId').val('');
+                    $('#selectedUserName').val('');
+                    $('#addUserBtn').prop('disabled', true);
+                    return;
+                }
+
+                searchTimeout = setTimeout(function() {
+                    $.ajax({
+                        url: '/rest/admin/folders/search-employees',
+                        type: 'GET',
+                        data: { search: searchTerm, municipalityCvr: $('#employeeMunicipality').val() },
+                        success: function(employees) {
+                            var dropdown = $('#employeeDropdown');
+                            dropdown.empty();
+
+                            if (employees.length === 0) {
+                                dropdown.append('<div class="list-group-item text-muted">Ingen resultater</div>');
+                            } else {
+                                for (var i = 0; i < employees.length; i++) {
+                                    var emp = employees[i];
+                                    var displayText = emp.name;
+                                    if (emp.userId) {
+                                        displayText += ' (' + emp.email + ')';
+                                    }
+                                    dropdown.append(
+                                        '<a href="#" class="list-group-item list-group-item-action employee-option" ' +
+                                        'data-uuid="' + emp.uuid + '" data-name="' + $('<div>').text(emp.name).html() + '">' +
+                                        $('<div>').text(displayText).html() +
+                                        '</a>'
+                                    );
+                                }
+                            }
+                            dropdown.show();
+                        },
+                        error: function() {
+                            $('#employeeDropdown').hide().empty();
+                        }
+                    });
+                }, 300);
+            });
+
+            // Select employee from dropdown
+            $(document).on('click', '.employee-option', function(e) {
+                e.preventDefault();
+                var uuid = $(this).data('uuid');
+                var name = $(this).data('name');
+                $('#employeeSearch').val(name);
+                $('#selectedUserId').val(uuid);
+                $('#selectedUserName').val(name);
+                $('#addUserBtn').prop('disabled', false);
+                $('#employeeDropdown').hide().empty();
+            });
+
+            // Hide dropdown when clicking outside
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('#employeeSearch, #employeeDropdown').length) {
+                    $('#employeeDropdown').hide();
+                }
+            });
+
+            // Add user handler
+            $('#addUserBtn').click(function() {
+                var userId = $('#selectedUserId').val();
+                var userCvr = $('#employeeMunicipality').val();
+                var accessLevel = $('#newUserAccessLevel').val();
+
+                if (!userId) {
+                    toastr.error('Vælg en medarbejder først');
+                    return;
+                }
+
+                $.ajax({
+                    url: '/rest/admin/folders/' + folderId + '/user-access',
+                    type: 'POST',
+                    data: { userId: userId, userCvr: userCvr, accessLevel: accessLevel },
+                    headers: { 'X-CSRF-TOKEN': token },
+                    success: function() {
+                        toastr.success('Medarbejder tilføjet');
+                        resetEmployeeSelection();
+                        userTable.ajax.reload();
+                    },
+                    error: function(xhr) {
+                        toastr.error('Kunne ikke tilføje medarbejder: ' + xhr.responseText);
+                    }
+                });
+            });
+
+            // Remove user handler (delegated)
+            $('#userTable').on('click', '.btn-remove-user', function(e) {
+                e.preventDefault();
+                var userId = $(this).data('userid');
+
+                $.ajax({
+                    url: '/rest/admin/folders/' + folderId + '/user-access?userId=' + encodeURIComponent(userId),
+                    type: 'DELETE',
+                    headers: { 'X-CSRF-TOKEN': token },
+                    success: function() {
+                        toastr.success('Medarbejder fjernet');
+                        userTable.ajax.reload();
+                    },
+                    error: function(xhr) {
+                        toastr.error('Kunne ikke fjerne medarbejder');
+                    }
+                });
+            });
+
+            // Update user access level handler (delegated)
+            $('#userTable').on('change', '.user-access-level-select', function() {
+                var userId = $(this).data('userid');
+                var accessLevel = $(this).val();
+
+                $.ajax({
+                    url: '/rest/admin/folders/' + folderId + '/user-access',
+                    type: 'PUT',
+                    data: { userId: userId, accessLevel: accessLevel },
+                    headers: { 'X-CSRF-TOKEN': token },
+                    success: function() {
+                        toastr.success('Adgangsniveau opdateret');
+                    },
+                    error: function(xhr) {
+                        toastr.error('Kunne ikke opdatere adgangsniveau');
+                        userTable.ajax.reload();
+                    }
+                });
+            });
+        }
+
+        // ========== 1-gangs links ==========
+
+        function formatDateTime(value) {
+            if (!value) {
+                return '';
+            }
+            var d = new Date(value);
+            return d.toLocaleDateString('da-DK') + ' ' + d.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function escapeHtml(value) {
+            return $('<div>').text(value || '').html();
+        }
+
+        function copyToClipboard(text) {
+            // Clipboard API needs a secure context (https or localhost)
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(function() {
+                    toastr.success('Link kopieret til udklipsholder');
+                }, function() {
+                    copyToClipboardFallback(text);
+                });
+                return;
+            }
+            copyToClipboardFallback(text);
+        }
+
+        function copyToClipboardFallback(text) {
+            // An open Bootstrap modal pulls focus back into itself, which would clear the selection of an
+            // input placed in <body> - so put the temporary input inside the open modal when there is one
+            var container = document.querySelector('.modal.show .modal-content') || document.body;
+            var tempInput = document.createElement('input');
+            tempInput.value = text;
+            container.appendChild(tempInput);
+            tempInput.select();
+            var copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (e) {
+                copied = false;
+            }
+            container.removeChild(tempInput);
+
+            if (copied) {
+                toastr.success('Link kopieret til udklipsholder');
+            } else {
+                toastr.warning('Kunne ikke kopiere automatisk - marker linket og tryk Ctrl+C');
+            }
+        }
+
+        var linkTable = $('#linkTable').DataTable({
+            ajax: {
+                url: '/rest/admin/folders/' + folderId + '/links',
+                dataSrc: ''
+            },
+            columns: [
+                { data: 'permissions' },
+                { data: 'createdAt', render: function(data, type) { return type === 'display' ? formatDateTime(data) : data; } },
+                { data: 'createdByName', render: function(data) { return escapeHtml(data); } },
+                { data: 'expiresAt', render: function(data, type) { return type === 'display' ? formatDateTime(data) : data; } },
+                {
+                    data: 'used',
+                    render: function(data, type, row) {
+                        if (!data) {
+                            return '<span class="badge badge-primary">Ikke brugt</span>';
+                        }
+                        return '<span class="badge badge-secondary">Brugt</span> ' + escapeHtml(row.usedByName) + ', ' + formatDateTime(row.usedAt);
+                    }
+                },
+                {
+                    data: null,
+                    orderable: false,
+                    render: function(data, type, row) {
+                        var html = '';
+                        if (!row.used) {
+                            html += '<a href="#" class="icon-btn btn-copy-link" data-url="' + row.url + '" aria-label="Kopier link" title="Kopier link"><i class="fa fa-copy" aria-hidden="true"></i></a>';
+                        }
+                        html += '<a href="#" class="icon-btn btn-delete-link" data-id="' + row.id + '" aria-label="Slet link" title="Slet link"><i class="fa fa-trash" aria-hidden="true"></i></a>';
+                        return html;
+                    }
+                }
+            ],
+            language: {
+                url: '/js/datatables-da.json'
+            },
+            pageLength: 10,
+            order: [
+                [1, 'desc']
+            ]
+        });
+
+        // Bootstrap modals must sit directly under <body>, otherwise the tab/ibox containers can put them behind the backdrop
+        var createLinkModal = $('#createLinkModal').appendTo('body');
+
+        function updateCreateLinkBtn() {
+            var anySelected = $('#newLinkCanRead').is(':checked') || $('#newLinkCanUpload').is(':checked');
+            $('#createLinkBtn').prop('disabled', !anySelected);
+        }
+
+        $('#newLinkCanRead, #newLinkCanUpload').on('change', updateCreateLinkBtn);
+
+        $('#openCreateLinkBtn').click(function() {
+            // always start at step 1 with the default (read only)
+            $('#newLinkCanRead').prop('checked', true);
+            $('#newLinkCanUpload').prop('checked', false);
+            updateCreateLinkBtn();
+            createLinkModal.find('.link-step-result').hide();
+            createLinkModal.find('.link-step-choose').show();
+            createLinkModal.find('.modal-title').text('Opret 1-gangs link');
+            createLinkModal.modal('show');
+        });
+
+        createLinkModal.on('shown.bs.modal', function() {
+            if (createLinkModal.find('.link-step-result').is(':visible')) {
+                $('#createdLinkUrl').trigger('focus');
+            } else {
+                $('#newLinkCanRead').trigger('focus');
+            }
+        });
+
+        $('#createLinkBtn').click(function() {
+            var btn = $(this);
+            btn.prop('disabled', true);
+
+            $.ajax({
+                url: '/rest/admin/folders/' + folderId + '/links',
+                type: 'POST',
+                data: { canRead: $('#newLinkCanRead').is(':checked'), canUpload: $('#newLinkCanUpload').is(':checked') },
+                headers: { 'X-CSRF-TOKEN': token },
+                success: function(data) {
+                    linkTable.ajax.reload();
+
+                    $('#createdLinkUrl').val(data.url);
+                    $('#createdLinkPermissions').text(data.permissions);
+                    $('#createdLinkExpires').text(formatDateTime(data.expiresAt));
+
+                    createLinkModal.find('.modal-title').text('1-gangs link oprettet');
+                    createLinkModal.find('.link-step-choose').hide();
+                    createLinkModal.find('.link-step-result').show();
+                    $('#createdLinkUrl').trigger('focus').trigger('select');
+                },
+                error: function(xhr) {
+                    toastr.error('Kunne ikke oprette link: ' + xhr.responseText);
+                    updateCreateLinkBtn();
+                }
+            });
+        });
+
+        $('#createdLinkUrl').on('focus click', function() {
+            $(this).trigger('select');
+        });
+
+        $('#copyCreatedLinkBtn').click(function() {
+            copyToClipboard($('#createdLinkUrl').val());
+        });
+
+        $('#linkTable').on('click', '.btn-copy-link', function(e) {
+            e.preventDefault();
+            copyToClipboard($(this).data('url'));
+        });
+
+        $('#linkTable').on('click', '.btn-delete-link', function(e) {
+            e.preventDefault();
+            var linkId = $(this).data('id');
+
+            swal({
+                title: "Slet link?",
+                text: "Linket kan ikke længere bruges, når det er slettet.",
+                type: "warning",
+                showCancelButton: true,
+                confirmButtonColor: "#DD6B55",
+                confirmButtonText: "Ja, slet!",
+                cancelButtonText: "Annuller"
+            }, function(isConfirm) {
+                if (isConfirm) {
+                    $.ajax({
+                        url: '/rest/admin/folders/' + folderId + '/links/' + linkId,
+                        type: 'DELETE',
+                        headers: { 'X-CSRF-TOKEN': token },
+                        success: function() {
+                            toastr.success('Link slettet');
+                            linkTable.ajax.reload();
+                        },
+                        error: function() {
+                            toastr.error('Kunne ikke slette link');
+                        }
+                    });
+                }
+            });
+        });
+
+        } // end if (canManage)
+
+        // ========== File Management ==========
+
+        var pendingUploads = 0;
+
+        function updateProgressBar(file, progress) {
+            if (file.previewElement) {
+                var progressElement = file.previewElement.querySelector('.dz-progress');
+                var progressBar = file.previewElement.querySelector("[data-dz-uploadprogress]");
+
+                if (progressElement) {
+                    progressElement.style.opacity = '1';
+                    progressElement.style.display = 'block';
+                }
+
+                if (progressBar) {
+                    progressBar.style.width = progress + "%";
+                }
+            }
+        }
+
+        async function uploadWithSSE(dropzoneFile, url) {
+            var formData = new FormData();
+            formData.append('file', dropzoneFile);
+
+            try {
+                var response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': token },
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    var errorText = await response.text();
+                    var errorMessage = 'Upload failed with status ' + response.status;
+                    try {
+                        var errorJson = JSON.parse(errorText);
+                        errorMessage = errorJson.error || errorJson.message || errorMessage;
+                    } catch (e) {
+                        if (errorText) {
+                            errorMessage = errorText;
+                        }
+                    }
+                    throw new Error(errorMessage);
+                }
+
+                var reader = response.body.getReader();
+                var decoder = new TextDecoder();
+                var buffer = '';
+
+                while (true) {
+                    var result = await reader.read();
+                    if (result.done) break;
+
+                    buffer += decoder.decode(result.value, { stream: true });
+                    var lines = buffer.split('\n');
+                    buffer = lines.pop();
+
+                    for (var line of lines) {
+                        if (line.startsWith('data:')) {
+                            try {
+                                var data = JSON.parse(line.slice(5).trim());
+
+                                if (data.progress !== undefined) {
+                                    updateProgressBar(dropzoneFile, data.progress);
+                                }
+
+                                if (data.status === 'completed') {
+                                    updateProgressBar(dropzoneFile, 100);
+                                    dropzoneFile.previewElement.classList.remove('dz-processing');
+                                    dropzoneFile.previewElement.classList.add('dz-success');
+                                    toastr.success('Fil uploadet: ' + dropzoneFile.name);
+
+                                    pendingUploads--;
+                                    if (pendingUploads === 0) {
+                                        setTimeout(function() { location.reload(); }, 1000);
+                                    }
+                                    return;
+                                }
+
+                                if (data.error) {
+                                    throw new Error(data.error);
+                                }
+                            } catch (parseError) {
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                dropzoneFile.previewElement.classList.remove('dz-processing');
+                dropzoneFile.previewElement.classList.add('dz-error');
+                toastr.error('Upload fejlede: ' + error.message);
+                pendingUploads--;
+            }
+        }
+
+        // Initialize Dropzone
+        if ($('#fileDropzone').length) {
+            var myDropzone = new Dropzone("#fileDropzone", {
+                url: $('#fileDropzone').data('url'),
+                maxFilesize: $('#fileDropzone').data('max-filesize') || 500,
+                autoProcessQueue: false,
+                headers: {
+                    'X-CSRF-TOKEN': token
+                },
+                init: function() {
+                    var dz = this;
+
+                    this.on("addedfile", function(file) {
+                        var maxSize = dz.options.maxFilesize * 1024 * 1024;
+                        if (file.size > maxSize) {
+                            file.previewElement.classList.add('dz-error');
+                            toastr.error('Filen er for stor. Maksimum: ' + dz.options.maxFilesize + ' MB');
+                            return;
+                        }
+
+                        pendingUploads++;
+                        toastr.info('Uploader: ' + file.name);
+                        file.previewElement.classList.add('dz-processing');
+                        uploadWithSSE(file, dz.options.url);
+                    });
+                }
+            });
+        }
+
+        // Delete file handler
+        $('.btn-delete-file').click(function(e) {
+            e.preventDefault();
+            var fileId = $(this).data('id');
+            var fileName = $(this).data('name');
+
+            swal({
+                title: "Slet fil?",
+                text: "Er du sikker på du vil slette '" + fileName + "'?",
+                type: "warning",
+                showCancelButton: true,
+                confirmButtonColor: "#DD6B55",
+                confirmButtonText: "Ja, slet!",
+                cancelButtonText: "Annuller"
+            }, function(isConfirm) {
+                if (isConfirm) {
+                    $.ajax({
+                        url: '/rest/admin/folders/' + folderId + '/files/' + fileId,
+                        type: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': token
+                        },
+                        success: function() {
+                            toastr.success('Fil slettet');
+                            location.reload();
+                        },
+                        error: function(xhr) {
+                            toastr.error('Kunne ikke slette fil');
+                        }
+                    });
+                }
+            });
+        });
+
+    });
+    /*]]>*/
+    </script>
+</body>
+</html>

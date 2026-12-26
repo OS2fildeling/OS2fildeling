@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="da" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: header}"></head>
+<body class="top-navigation">
+    <div id="wrapper">
+        <div id="page-wrapper" class="gray-bg">
+            <div th:replace="~{fragments/topbar :: topbar(page = 'admin.email-templates')}"></div>
+
+            <main class="wrapper wrapper-content" id="main-content">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="ibox">
+                            <div class="ibox-title">
+                                <h5>Email Skabeloner</h5>
+                            </div>
+                            <div class="ibox-content">
+                                <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+                                <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+                                <table class="table table-striped">
+                                    <caption class="sr-only">Email skabeloner</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Type</th>
+                                            <th scope="col">Titel</th>
+                                            <th scope="col">Kanal</th>
+                                            <th scope="col">Aktiveret</th>
+                                            <th scope="col">Handlinger</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr th:each="template : ${templates}">
+                                            <td th:text="${template.templateType.displayName}"></td>
+                                            <td th:text="${template.title}"></td>
+                                            <td>
+                                                <span th:if="${template.templateType.name().startsWith('CITIZEN')}"
+                                                      th:class="'label ' + ${@fildelingConfiguration.eboks.enabled ? 'label-primary' : 'label-default'}"
+                                                      th:title="${@fildelingConfiguration.eboks.enabled ? '' : 'Digital Post integration er ikke aktiveret i konfigurationen'}"
+                                                      th:data-toggle="${@fildelingConfiguration.eboks.enabled ? '' : 'tooltip'}">
+                                                    <i class="fa fa-envelope-o" aria-hidden="true"></i> Digital Post
+                                                </span>
+                                                <span th:if="${template.templateType.name().startsWith('COMPANY') or template.templateType.name().startsWith('EMPLOYEE')}"
+                                                      th:class="'label ' + ${@fildelingConfiguration.email.enabled ? 'label-primary' : 'label-default'}"
+                                                      th:title="${@fildelingConfiguration.email.enabled ? '' : 'Email integration er ikke aktiveret i konfigurationen'}"
+                                                      th:data-toggle="${@fildelingConfiguration.email.enabled ? '' : 'tooltip'}">
+                                                    <i class="fa fa-at" aria-hidden="true"></i> Email
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span th:if="${template.enabled}" class="label label-primary">Ja</span>
+                                                <span th:unless="${template.enabled}" class="label label-default">Nej</span>
+                                            </td>
+                                            <td>
+                                                <a th:href="@{/admin/email-templates/{id}/edit(id=${template.id})}" class="icon-btn" th:aria-label="'Rediger ' + ${template.templateType.displayName}" th:title="'Rediger ' + ${template.templateType.displayName}"><i class="fa fa-pencil" aria-hidden="true"></i></a>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+
+                                <div th:if="${#lists.isEmpty(templates)}" class="text-center text-muted">
+                                    <p>Der er ingen email skabeloner.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div th:replace="~{fragments/footer :: scripts}"></div>
+    <div th:replace="~{fragments/footer :: footer}"></div>
+    <script>
+    $(function() {
+        $('[data-toggle="tooltip"]').tooltip();
+    });
+    </script>
+</body>
+</html>

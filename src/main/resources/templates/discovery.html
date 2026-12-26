@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="da" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: header}"></head>
+<body class="top-navigation">
+	<div id="wrapper">
+		<div id="page-wrapper" class="gray-bg">
+			<div th:replace="~{fragments/topbar :: topbar}"></div>
+
+		<main class="wrapper wrapper-content" id="main-content">
+			<div class="m-t middle-box text-center" style="margin-top: -20px">
+				<p style="font-size: 30px;">Vælg login</p>
+				<a th:href="@{/saml/login(idp=${identityProviders[0].entityId})}" class="btn btn-white block full-width m-b">
+					<div class="row">
+						<div class="col-sm-5 d-md-block">
+							<em class="fa fa-fw fa-5x fa-user left-icon" aria-hidden="true"></em>
+						</div>
+						<div class="col-sm-12 col-md-7 right-text-block">
+							<h2>
+								<b>Kommune login</b>
+							</h2>
+							<p>For kommunale medarbejdere</p>
+						</div>
+					</div>
+				</a>
+				<a th:href="@{/saml/login(idp=${identityProviders[1].entityId})}" class="btn btn-white block full-width m-b">
+					<div class="row">
+						<div class="col-sm-5 d-md-block">
+							<em class="fa fa-fw fa-5x fa-id-card-o left-icon" aria-hidden="true"></em>
+						</div>
+						<div class="col-sm-12 col-md-7 right-text-block">
+							<h2>
+								<b>MitID</b>
+							</h2>
+							<p>Anvend denne mulighed hvis du er borger eller virksomhed</p>
+						</div>
+					</div>
+				</a>
+			</div>
+		</main>
+	</div>
+</div>
+<div th:replace="~{fragments/footer :: scripts}"></div>
+<div th:replace="~{fragments/footer :: footer}"></div>
+<style>
+	.left-icon {
+		margin: 15px auto;
+	}
+
+	@media (min-width: 768px) {
+		.right-text-block {
+			text-align: left;
+		}
+	}
+</style>
+
+</body>
+</html>
+

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="da" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: header}"></head>
+<body class="top-navigation">
+    <div id="wrapper">
+        <div id="page-wrapper" class="gray-bg">
+            <div th:replace="~{fragments/topbar :: topbar(page = 'admin.folders')}"></div>
+
+            <main class="wrapper wrapper-content" id="main-content">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="ibox">
+                            <div class="ibox-title">
+                                <h5>Administrer Mapper</h5>
+                                <div class="ibox-tools">
+                                    <a th:href="@{/admin/folders/create}" class="btn btn-primary btn-sm">
+                                        <i class="fa fa-plus" aria-hidden="true"></i> Opret Mappe
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="ibox-content">
+                                <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+                                <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+                                <table class="table table-striped listTable">
+                                    <caption class="sr-only">Mapper</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" style="max-width: 300px;">Navn</th>
+                                            <th scope="col">Beskrivelse</th>
+                                            <th scope="col">Oprettet</th>
+                                            <th scope="col" style="max-width: 80px;">Handlinger</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr th:each="folder : ${folders}" class="clickable-row" th:data-href="@{/admin/folders/edit/{id}(id=${folder.id})}">
+                                            <td th:text="${folder.name}"></td>
+                                            <td class="col-description" th:text="${folder.description}" th:title="${folder.description}"></td>
+                                            <td th:text="${#temporals.format(folder.createdAt, 'dd-MM-yyyy')}"></td>
+                                            <td>
+                                                <a th:href="@{/admin/folders/edit/{id}(id=${folder.id})}" class="icon-btn" th:aria-label="'Rediger ' + ${folder.name}" th:title="'Rediger ' + ${folder.name}"><i class="fa fa-pencil" aria-hidden="true"></i></a>
+                                                <a href="#" class="icon-btn btn-delete-folder" th:data-id="${folder.id}" th:data-name="${folder.name}" th:aria-label="'Slet ' + ${folder.name}" th:title="'Slet ' + ${folder.name}"><i class="fa fa-trash" aria-hidden="true"></i></a>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+
+                                <div th:if="${#lists.isEmpty(folders)}" class="text-center text-muted">
+                                    <p>Der er ingen mapper endnu. Opret en ny mappe for at komme i gang.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <style>
+    .clickable-row {
+        cursor: pointer;
+    }
+
+    .col-description {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+        
+    @media (min-width: 768px) {
+        .col-description {
+            max-width: 300px;
+        }
+    }
+    
+    @media (min-width: 576px) {
+        .col-description {
+            max-width: 100px;
+        }
+    }
+    </style>
+
+    <div th:replace="~{fragments/footer :: scripts}"></div>
+    <div th:replace="~{fragments/datatables :: datatables}"></div>
+    <div th:replace="~{fragments/footer :: footer}"></div>
+
+    <script th:inline="javascript">
+    $(document).ready(function() {
+        var token = $("meta[name='_csrf']").attr("content");
+
+        $('.listTable tbody').on('click', 'tr.clickable-row', function(e) {
+            if ($(e.target).closest('a, button').length) {
+                return;
+            }
+            window.location.href = $(this).data('href');
+        });
+
+        $('.btn-delete-folder').click(function(e) {
+            e.preventDefault();
+            var folderId = $(this).data('id');
+            var folderName = $(this).data('name');
+
+            swal({
+                title: "Slet mappe?",
+                text: "Er du sikker på du vil slette '" + folderName + "'? Alle filer i mappen vil blive slettet.",
+                type: "warning",
+                showCancelButton: true,
+                confirmButtonColor: "#DD6B55",
+                confirmButtonText: "Ja, slet!",
+                cancelButtonText: "Annuller"
+            }, function(isConfirm) {
+                if (isConfirm) {
+                    $.ajax({
+                        url: '/rest/admin/folders/' + folderId + '/delete',
+                        type: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': token
+                        },
+                        success: function() {
+                            toastr.success('Mappe slettet');
+                            location.reload();
+                        },
+                        error: function(xhr) {
+                            toastr.error('Kunne ikke slette mappe');
+                        }
+                    });
+                }
+            });
+        });
+    });
+    </script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="da" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: header}"></head>
+<body class="top-navigation">
+    <div id="wrapper">
+        <div id="page-wrapper" class="gray-bg">
+            <div th:replace="~{fragments/topbar :: topbar(page = 'folders')}"></div>
+
+            <main class="wrapper wrapper-content" id="main-content">
+                <a th:href="@{/folders}" class="btn btn-default mb-2"><em class="fa fa-arrow-left mr-1" aria-hidden="true"></em>Tilbage</a>
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="ibox">
+                            <div class="ibox-title">
+                                <h5><i class="fa fa-folder-open" aria-hidden="true"></i> Mapper</h5>
+                            </div>
+                            <div class="ibox-content">
+                                <ul class="list-group list-group-flush">
+                                    <li th:each="f : ${folders}"
+                                        class="list-group-item d-flex align-items-center"
+                                        th:classappend="${f.id == folder.id} ? 'folder-active' : ''"
+                                        style="border-left: 3px solid transparent; transition: all 0.2s;">
+                                        <i class="fa fa-folder mr-2 text-muted" aria-hidden="true"></i>
+                                        <a th:href="@{/folders/{id}(id=${f.id})}"
+                                           th:text="${f.name}"
+                                           th:aria-label="${'Gå til mappe: ' + f.name}"
+                                           class="text-dark folder-link"></a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-9">
+                        <div class="ibox">
+                            <div class="ibox-title">
+                                <h5 th:text="${folder.name}"></h5>
+                            </div>
+                            <div class="ibox-content">
+                                <div th:if="${canUpload}" class="storage-info mb-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="text-muted">
+                                            <i class="fa fa-database" aria-hidden="true"></i> Lagerforbrug
+                                        </span>
+                                        <span>
+                                            <strong th:text="${#numbers.formatDecimal(folderSize / (1024.0 * 1024 * 1024), 1, 2)}">0</strong> GB
+                                            af <strong th:text="${#numbers.formatDecimal(maxFolderSize / (1024.0 * 1024 * 1024), 0, 0)}">50</strong> GB brugt
+                                        </span>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar" role="progressbar"
+                                             th:style="'width: ' + ${(folderSize * 100.0) / maxFolderSize} + '%'"
+                                             th:classappend="${(folderSize * 100.0) / maxFolderSize > 90} ? 'bg-danger' : (${(folderSize * 100.0) / maxFolderSize > 70} ? 'bg-warning' : 'bg-success')">
+                                        </div>
+                                    </div>
+                                    <small class="text-muted">
+                                        Maks. filstørrelse: <span th:text="${#numbers.formatDecimal(maxFileSize / (1024.0 * 1024), 0, 0)}">500</span> MB
+                                    </small>
+                                </div>
+
+                                <div th:if="${canUpload}" class="dropzone" id="fileDropzone"
+                                     th:data-url="@{/rest/folders/upload/{id}(id=${folder.id})}"
+                                     th:data-max-filesize="${maxFileSize / (1024 * 1024)}">
+                                    <div class="dz-message">
+                                        <span>Træk filer hertil eller klik for at uploade</span>
+                                    </div>
+                                </div>
+
+                                <div th:unless="${canUpload}" class="alert alert-info">
+                                    <i class="fa fa-info-circle" aria-hidden="true"></i> Du har kun læseadgang til denne mappe og kan ikke uploade filer.
+                                </div>
+
+                                <hr/>
+
+                                <table class="table table-striped listTable" id="fileTable">
+                                    <caption class="sr-only">Filer i mappen</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Filnavn</th>
+                                            <th scope="col">Størrelse</th>
+                                            <th scope="col">Sidst opdateret</th>
+                                            <th scope="col">Handlinger</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr th:each="file : ${files}" class="clickable-row" th:data-href="@{/folders/download/{id}(id=${file.id})}">
+                                            <td>
+                                                <i class="fa fa-file-o" aria-hidden="true"></i>
+                                                <span th:text="${file.originalName}"></span>
+                                            </td>
+                                            <td th:text="${@fileSizeUtil.format(file.fileSize)}"></td>
+                                            <td th:text="${#temporals.format(file.uploadedAt, 'dd-MM-yyyy HH:mm')}"></td>
+                                            <td>
+                                                <a th:href="@{/folders/download/{id}(id=${file.id})}" class="icon-btn" th:aria-label="'Download ' + ${file.originalName}" th:title="'Download ' + ${file.originalName}"><i class="fa fa-download" aria-hidden="true"></i></a>
+                                                <a th:if="${canDelete}" href="#" class="icon-btn btn-delete-file" th:data-id="${file.id}" th:data-name="${file.originalName}" th:aria-label="'Slet ' + ${file.originalName}" th:title="'Slet ' + ${file.originalName}"><i class="fa fa-trash" aria-hidden="true"></i></a>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+
+                                <div th:if="${#lists.isEmpty(files)}" class="text-center text-muted" id="noFilesMessage">
+                                    <p>Der er ingen filer i denne mappe.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <style>
+        .folder-link {
+            text-decoration: none;
+            flex: 1;
+        }
+
+        .folder-active {
+            background-color: #f8f9fa !important;
+            border-left-color: #007bff !important;
+        }
+        
+        .folder-active i {
+            color: #007bff !important;
+        }
+        
+        .folder-active a {
+            color: #007bff !important;
+            font-weight: 500;
+        }
+        
+        .list-group-item:hover {
+            background-color: #f8f9fa;
+            cursor: pointer;
+        }
+    </style>
+
+    <div th:replace="~{fragments/footer :: scripts}"></div>
+    <div th:replace="~{fragments/datatables :: datatables}"></div>
+    <div th:replace="~{fragments/footer :: footer}"></div>
+
+    <script th:inline="javascript">
+    /*<![CDATA[*/
+
+    $(document).ready(function() {
+        var token = $("meta[name='_csrf']").attr("content");
+        var pendingUploads = 0;
+
+        function updateProgressBar(file, progress) {
+            if (file.previewElement) {
+                var progressElement = file.previewElement.querySelector('.dz-progress');
+                var progressBar = file.previewElement.querySelector("[data-dz-uploadprogress]");
+
+                if (progressElement) {
+                    progressElement.style.opacity = '1';
+                    progressElement.style.display = 'block';
+                }
+
+                if (progressBar) {
+                    progressBar.style.width = progress + "%";
+                }
+            }
+        }
+
+        async function uploadWithSSE(dropzoneFile, url) {
+            var formData = new FormData();
+            formData.append('file', dropzoneFile);
+
+            try {
+                var response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': token },
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    var errorText = await response.text();
+                    var errorMessage = 'Upload failed with status ' + response.status;
+                    try {
+                        var errorJson = JSON.parse(errorText);
+                        errorMessage = errorJson.error || errorJson.message || errorMessage;
+                    } catch (e) {
+                        if (errorText) errorMessage = errorText;
+                    }
+                    throw new Error(errorMessage);
+                }
+
+                var reader = response.body.getReader();
+                var decoder = new TextDecoder();
+                var buffer = '';
+
+                while (true) {
+                    var result = await reader.read();
+                    if (result.done) break;
+
+                    buffer += decoder.decode(result.value, { stream: true });
+                    var lines = buffer.split('\n');
+                    buffer = lines.pop(); // Keep incomplete line in buffer
+
+                    for (var line of lines) {
+                        if (line.startsWith('data:')) {
+                            try {
+                                var data = JSON.parse(line.slice(5).trim());
+
+                                if (data.progress !== undefined) {
+                                    updateProgressBar(dropzoneFile, data.progress);
+                                }
+
+                                if (data.status === 'completed') {
+                                    updateProgressBar(dropzoneFile, 100);
+                                    dropzoneFile.previewElement.classList.remove('dz-processing');
+                                    dropzoneFile.previewElement.classList.add('dz-success');
+                                    toastr.success('Fil uploadet: ' + dropzoneFile.name);
+
+                                    pendingUploads--;
+                                    if (pendingUploads === 0) {
+                                        setTimeout(function() { location.reload(); }, 1000);
+                                    }
+                                    return;
+                                }
+
+                                if (data.error) {
+                                    throw new Error(data.error);
+                                }
+                            } catch (parseError) {
+                                // Not valid JSON, might be event name line, ignore
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                dropzoneFile.previewElement.classList.remove('dz-processing');
+                dropzoneFile.previewElement.classList.add('dz-error');
+                toastr.error('Upload fejlede: ' + error.message);
+                pendingUploads--;
+            }
+        }
+
+        var myDropzone = new Dropzone("#fileDropzone", {
+            url: $('#fileDropzone').data('url'),
+            maxFilesize: $('#fileDropzone').data('max-filesize') || 500,
+            autoProcessQueue: false, // We handle upload manually
+            headers: {
+                'X-CSRF-TOKEN': token
+            },
+            init: function() {
+                var dz = this;
+
+                this.on("addedfile", function(file) {
+                    var maxSize = dz.options.maxFilesize * 1024 * 1024; // Convert MB to bytes
+                    if (file.size > maxSize) {
+                        file.previewElement.classList.add('dz-error');
+                        toastr.error('Filen er for stor. Maksimum: ' + dz.options.maxFilesize + ' MB');
+                        return;
+                    }
+
+                    pendingUploads++;
+                    toastr.info('Uploader: ' + file.name);
+
+                    // Keep file in processing state
+                    file.previewElement.classList.add('dz-processing');
+
+                    // Start SSE upload
+                    uploadWithSSE(file, dz.options.url);
+                });
+            }
+        });
+
+        $('.btn-delete-file').click(function(e) {
+            e.preventDefault();
+            var fileId = $(this).data('id');
+            var fileName = $(this).data('name');
+
+            swal({
+                title: "Slet fil?",
+                text: "Er du sikker på du vil slette '" + fileName + "'?",
+                type: "warning",
+                showCancelButton: true,
+                confirmButtonColor: "#DD6B55",
+                confirmButtonText: "Ja, slet!",
+                cancelButtonText: "Annuller"
+            }, function(isConfirm) {
+                if (isConfirm) {
+                    $.ajax({
+                        url: '/rest/folders/files/' + fileId,
+                        type: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': token
+                        },
+                        success: function() {
+                            toastr.success('Fil slettet');
+                            location.reload();
+                        },
+                        error: function(xhr) {
+                            toastr.error('Kunne ikke slette fil');
+                        }
+                    });
+                }
+            });
+        });
+    });
+    /*]]>*/
+    </script>
+</body>
+</html>
